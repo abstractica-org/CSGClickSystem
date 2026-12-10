@@ -9,6 +9,10 @@ import java.util.List;
 
 public class ClickerDimensions
 {
+    /** Plain-end clearances used when a constructor without them is called: the values proven in print for system_12_8_6_medium (2026-12-10). */
+    public static final double DEFAULT_PLAIN_END_RADIAL_CLEARANCE = 0.275;
+    public static final double DEFAULT_PLAIN_END_FLAT_CLEARANCE = 0.4;
+
     private final JavaCSG csg;
     public final BarbDimensions barbDimensions;
     public final LockDimensions lockDimensions;
@@ -28,6 +32,10 @@ public class ClickerDimensions
     public final double slitHeight;
     public final double slitWidthSmall;
     public final double slitWidthLarge;
+    /** Radial clearance between a plain (non-clicking) end and the axle part of a hole, on the round sides. */
+    public final double plainEndRadialClearance;
+    /** Total clearance across the flats between a plain end and a fixed hole (taken off the plain end's print-top flat). */
+    public final double plainEndFlatClearance;
 
 
     public ClickerDimensions(JavaCSG csg,
@@ -39,6 +47,26 @@ public class ClickerDimensions
                              double headDiameterAdjust, double headHoleDiameterAdjust,
                              double innerDiameterSmall, double innerDiameterLarge, double innerDiameterAdjust,
                              double slitHeight, double slitWidthSmall, double slitWidthLarge)
+    {
+        this(csg, barbDimensions, lockDimensions, unit,
+                clickerWidth, clickerWidthAdjust, holeWidthAdjust,
+                axleDiameter, axleDiameterAdjust, axleHoleDiameterAdjust,
+                headDiameterAdjust, headHoleDiameterAdjust,
+                innerDiameterSmall, innerDiameterLarge, innerDiameterAdjust,
+                slitHeight, slitWidthSmall, slitWidthLarge,
+                DEFAULT_PLAIN_END_RADIAL_CLEARANCE, DEFAULT_PLAIN_END_FLAT_CLEARANCE);
+    }
+
+    public ClickerDimensions(JavaCSG csg,
+                             BarbDimensions barbDimensions,
+                             LockDimensions lockDimensions,
+                             double unit,
+                             double clickerWidth, double clickerWidthAdjust, double holeWidthAdjust,
+                             double axleDiameter, double axleDiameterAdjust, double axleHoleDiameterAdjust,
+                             double headDiameterAdjust, double headHoleDiameterAdjust,
+                             double innerDiameterSmall, double innerDiameterLarge, double innerDiameterAdjust,
+                             double slitHeight, double slitWidthSmall, double slitWidthLarge,
+                             double plainEndRadialClearance, double plainEndFlatClearance)
     {
         this.csg = csg;
         this.barbDimensions = barbDimensions;
@@ -59,6 +87,8 @@ public class ClickerDimensions
         this.slitHeight = slitHeight;
         this.slitWidthSmall = slitWidthSmall;
         this.slitWidthLarge = slitWidthLarge;
+        this.plainEndRadialClearance = plainEndRadialClearance;
+        this.plainEndFlatClearance = plainEndFlatClearance;
     }
 
     public JavaCSG getJavaCSG()
@@ -81,6 +111,41 @@ public class ClickerDimensions
         Profile2DBuilder b = stitcher.createProfileBuilder(pointTransform);
         generateClickerProfile(b, length);
         stitcher.add(csg.translate2DY(length), b.getProfile());
+    }
+
+    public void addStartPlainProfile(Profile2DStitcher stitcher, double length)
+    {
+        Profile2DBuilder b = stitcher.createProfileBuilder();
+        generatePlainProfile(b, length);
+        stitcher.add(csg.translate2DY(length), b.getProfile());
+    }
+
+    public void addEndPlainProfile(Profile2DStitcher stitcher, double length)
+    {
+        Transform2D mirror = csg.mirror2D(0, 1);
+        Transform2D translate = csg.translate2DY(-length);
+        Transform2D pointTransform = csg.compose2D(mirror, translate);
+        Profile2DBuilder b = stitcher.createProfileBuilder(pointTransform);
+        generatePlainProfile(b, length);
+        stitcher.add(csg.translate2DY(length), b.getProfile());
+    }
+
+    /** Radius of a plain end's round sides: the hole's axle radius minus the plain-end radial clearance. */
+    public double plainEndRadius()
+    {
+        return 0.5 * (axleDiameter + axleHoleDiameterAdjust) - plainEndRadialClearance;
+    }
+
+    /** Width of a plain end across its flats: the fixed hole's width minus the plain-end flat clearance. */
+    public double plainEndWidth()
+    {
+        return clickerWidth + holeWidthAdjust - plainEndFlatClearance;
+    }
+
+    /** 45 degree chamfer at a plain end's tip, as deep as the barb (the axle-to-head step of the hole's lead-in). */
+    public double plainEndTipChamfer()
+    {
+        return barbDimensions.barbSize;
     }
 
     public double axleToHeadTransitionHeight()
@@ -252,6 +317,19 @@ public class ClickerDimensions
         Geometry3D cutout = getClickerCutout();
         //Add cutout to profile builder
         pb.cutout(cutout);
+    }
+
+    private void generatePlainProfile(Profile2DBuilder pb, double length)
+    {
+        //Plain round section; its tip is where a clicking end's tip is (barbFreeSpace), chamfered 45 degrees
+        double r = plainEndRadius();
+        double chamfer = plainEndTipChamfer();
+        double tip = barbDimensions.barbFreeSpace;
+        pb.add(0, tip);
+        pb.add(r - chamfer, tip);
+        pb.add(r, tip + chamfer);
+        pb.add(r, length);
+        pb.add(0, length);
     }
 
     private Geometry3D getClickerCutout()

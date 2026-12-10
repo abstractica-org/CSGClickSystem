@@ -2,8 +2,10 @@ package org.abstractica.clicksystem.impl;
 
 import org.abstractica.clicksystem.ClickSystem;
 import org.abstractica.clicksystem.impl.dimensions.ClickerDimensions;
+import org.abstractica.javacsg.Geometry2D;
 import org.abstractica.javacsg.Geometry3D;
 import org.abstractica.javacsg.JavaCSG;
+import org.abstractica.javacsg.Vector2D;
 import org.abstractica.profiles.Profile2D;
 import org.abstractica.profiles.Profile2DStitcher;
 import org.abstractica.profiles.impl.Profile2DStitcherGeometry2DImpl;
@@ -13,6 +15,8 @@ import java.util.List;
 
 public class ClickSystemImpl implements ClickSystem
 {
+    private static final double PLAIN_END_CHAMFER_BITE = 0.03;
+
     private final JavaCSG csg;
     private final ClickerDimensions clickerDimensions;
 
@@ -48,15 +52,80 @@ public class ClickSystemImpl implements ClickSystem
     @Override
     public Geometry3D getDoubleClicker(double sideALength, double sideBLength, double extraMiddleHeadLength)
     {
+        return getDoubleClicker(sideALength, true, sideBLength, true, extraMiddleHeadLength);
+    }
+
+    @Override
+    public Geometry3D getDoubleClicker(double sideALength, boolean sideAClicks, double sideBLength, boolean sideBClicks, double extraMiddleHeadLength)
+    {
         double clickerLengthA = sideALength - clickerDimensions.leadInLength() - clickerDimensions.axleToHeadTransitionHeight();
         double clickerLengthB = sideBLength - clickerDimensions.leadInLength() - clickerDimensions.axleToHeadTransitionHeight();
+        double length = sideALength + sideBLength + extraMiddleHeadLength;
         Profile2DStitcher stitcher = new Profile2DStitcherGeometry2DImpl(csg);
-        clickerDimensions.addStartClickerProfile(stitcher, clickerLengthA);
+        if(sideAClicks)
+        {
+            clickerDimensions.addStartClickerProfile(stitcher, clickerLengthA);
+        }
+        else
+        {
+            clickerDimensions.addStartPlainProfile(stitcher, clickerLengthA);
+        }
         clickerDimensions.addClickerAxleToClickerHead(stitcher);
         clickerDimensions.addClickerHead(stitcher, 2*clickerDimensions.leadInLength() + extraMiddleHeadLength);
         clickerDimensions.addClickerHeadToClickerAxle(stitcher);
-        clickerDimensions.addEndClickerProfile(stitcher, clickerLengthB);
-        return makeClicker(stitcher.getResult(), sideALength + sideBLength + extraMiddleHeadLength, clickerDimensions.headDiameter);
+        if(sideBClicks)
+        {
+            clickerDimensions.addEndClickerProfile(stitcher, clickerLengthB);
+        }
+        else
+        {
+            clickerDimensions.addEndPlainProfile(stitcher, clickerLengthB);
+        }
+        Geometry3D res = makeClicker(stitcher.getResult(), length, clickerDimensions.headDiameter);
+        if(sideAClicks && sideBClicks)
+        {
+            return res;
+        }
+        List<Geometry3D> trim = new ArrayList<>();
+        if(!sideAClicks)
+        {
+            trim.addAll(getPlainEndTrim(-1, clickerLengthA, -1, clickerLengthA + clickerDimensions.axleToHeadTransitionHeight()));
+        }
+        if(!sideBClicks)
+        {
+            double start = length - clickerLengthB;
+            trim.addAll(getPlainEndTrim(start, length + 1, start - clickerDimensions.axleToHeadTransitionHeight(), length + 1));
+        }
+        return csg.difference3D(res, trim);
+    }
+
+    /**
+     * Material taken off a plain end so it prints lying on its -Z flat: the +Z flat is lowered to give the plain-end
+     * width (y from flatStartY to flatEndY), and both -Z edges get a 45 degree chamfer tangent to the round side
+     * (y from chamferStartY to chamferEndY, the plain section plus its axle-to-head transition). Without the chamfer
+     * the smaller round side leaves the bed steeper than 45 degrees.
+     */
+    private List<Geometry3D> getPlainEndTrim(double flatStartY, double flatEndY, double chamferStartY, double chamferEndY)
+    {
+        double halfWidth = 0.5*(clickerDimensions.clickerWidth + clickerDimensions.clickerWidthAdjust);
+        double flatTrim = clickerDimensions.clickerWidth + clickerDimensions.clickerWidthAdjust - clickerDimensions.plainEndWidth();
+        double big = 2*(clickerDimensions.headDiameter + 1);
+        List<Geometry3D> res = new ArrayList<>();
+        res.add(csg.boxCorners3D(-big, flatStartY, halfWidth - flatTrim, big, flatEndY, big));
+        //Chamfer: removes |x| >= chamferX + (z + halfWidth). PLAIN_END_CHAMFER_BITE moves it in a little, so it cuts
+        //through the facet of the 128-gon that straddles the 45 degree point instead of grazing it.
+        double chamferX = clickerDimensions.plainEndRadius()*Math.sqrt(2) - halfWidth - PLAIN_END_CHAMFER_BITE;
+        List<Vector2D> vertices = new ArrayList<>();
+        vertices.add(csg.vector2D(chamferX - 1, -halfWidth - 1));
+        vertices.add(csg.vector2D(chamferX + 2*big, -halfWidth - 1));
+        vertices.add(csg.vector2D(chamferX + 2*big, 2*big - halfWidth));
+        Geometry2D wedge2D = csg.polygon2D(vertices);
+        Geometry3D wedge = csg.linearExtrude(chamferEndY - chamferStartY, false, wedge2D);
+        wedge = csg.rotate3DX(csg.degrees(90)).transform(wedge);
+        wedge = csg.translate3DY(chamferEndY).transform(wedge);
+        res.add(wedge);
+        res.add(csg.mirror3D(1, 0, 0).transform(wedge));
+        return res;
     }
 
     @Override
