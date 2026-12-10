@@ -37,7 +37,8 @@ public class ClickSystemFactory
                 8, 0.0, 0.2,
                 0.0, 0.2,
                 4.6, 5.6, 0.0,
-                4.8, 2.8, 3.8);
+                4.8, 2.8, 3.8,
+                0.275, 0.4);
         return new ClickSystemImpl(clickerDimensions);
     }
 
@@ -70,7 +71,8 @@ public class ClickSystemFactory
                 8, 0.0, 0.25,
                 0.0, 0.25,
                 4.6, 5.6, 0.0,
-                4.8, 2.8, 3.8);
+                4.8, 2.8, 3.8,
+                0.275, 0.4);
         return new ClickSystemImpl(clickerDimensions);
     }
 
@@ -103,7 +105,8 @@ public class ClickSystemFactory
                 8, 0.0, 0.25,
                 0.0, 0.25,
                 4.6, 5.6, 0.0,
-                4.8, 2.8, 3.8);
+                4.8, 2.8, 3.8,
+                0.275, 0.4);
         return new ClickSystemImpl(clickerDimensions);
     }
 
