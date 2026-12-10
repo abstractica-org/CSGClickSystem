@@ -39,3 +39,7 @@ dependencies {
 ## Contributing
 
 Contributions are welcome! If you have ideas for enhancements, bug fixes, or additional features, feel free to open an issue or create a pull request.
+
+## Licence
+
+Apache License 2.0 — see LICENSE. Copyright 2025-2026 Tog Grundtvig.
