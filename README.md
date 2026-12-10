@@ -20,7 +20,7 @@ Add CSGClickSystem to your project using Maven or Gradle.
     <dependency>
         <groupId>com.github.abstractica-org</groupId>
         <artifactId>CSGClickSystem</artifactId>
-        <version>v0.1.0</version>
+        <version>v0.2.0</version>
     </dependency>
 </dependencies>
 ```
