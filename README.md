@@ -33,7 +33,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.abstractica-org:JavaCSG:v0.1.0'
+    implementation 'com.github.abstractica-org:CSGClickSystem:v0.2.0'
 }
 ```
 ## Plain ends
